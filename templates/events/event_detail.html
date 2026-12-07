@@ -187,8 +187,8 @@
             <div class="task-desc">{{ task.description }}</div>
             <div class="task-footer">
                 <div class="task-assignee">
-                    <div class="assignee-avatar">{{ task.assigned_to.username|slice:":1"|upper }}</div>
-                    {{ task.assigned_to.username }}
+                    <div class="assignee-avatar">{{ task.assigned_to|default:"—"|stringformat:"s"|slice:":1"|upper }}</div>
+                    {{ task.assigned_to|default:"Не назначен" }}
                 </div>
                 <div class="task-deadline {% if task.deadline < today %}overdue{% endif %}">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -226,8 +226,8 @@
             <div class="task-desc">{{ task.description }}</div>
             <div class="task-footer">
                 <div class="task-assignee">
-                    <div class="assignee-avatar">{{ task.assigned_to.username|slice:":1"|upper }}</div>
-                    {{ task.assigned_to.username }}
+                    <div class="assignee-avatar">{{ task.assigned_to|default:"—"|stringformat:"s"|slice:":1"|upper }}</div>
+                    {{ task.assigned_to|default:"Не назначен" }}
                 </div>
                 <div class="task-deadline {% if task.deadline < today %}overdue{% endif %}">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -265,8 +265,8 @@
             <div class="task-desc">{{ task.description }}</div>
             <div class="task-footer">
                 <div class="task-assignee">
-                    <div class="assignee-avatar">{{ task.assigned_to.username|slice:":1"|upper }}</div>
-                    {{ task.assigned_to.username }}
+                    <div class="assignee-avatar">{{ task.assigned_to|default:"—"|stringformat:"s"|slice:":1"|upper }}</div>
+                    {{ task.assigned_to|default:"Не назначен" }}
                 </div>
                 <div class="task-deadline">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -314,7 +314,7 @@
             <div class="form-row">
                 <div class="form-group">
                     <label class="form-label">Министерство</label>
-                    <select name="ministry" class="form-control">
+                    <select name="ministry" id="taskMinistry" class="form-control" required>
                         {% for ministry in user_ministries %}
                         <option value="{{ ministry.id }}">{{ ministry.name }}</option>
                         {% endfor %}
@@ -322,9 +322,9 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">Ответственный</label>
-                    <select name="assigned_to" class="form-control">
+                    <select name="assigned_to" id="taskAssignee" class="form-control" required>
                         {% for member in ministry_members %}
-                        <option value="{{ member.id }}">{{ member.username }}</option>
+                        <option value="{{ member.id }}" data-ministry="{{ member.ministry_id }}">{{ member }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -355,6 +355,20 @@
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => closeModal(m.id));
     });
+
+    // Показываем только участников выбранного министерства
+    const ministrySelect = document.getElementById('taskMinistry');
+    const assigneeSelect = document.getElementById('taskAssignee');
+    if (ministrySelect && assigneeSelect) {
+        const allMembers = Array.from(assigneeSelect.options);
+        const updateAssignees = () => {
+            const members = allMembers.filter(o => o.dataset.ministry === ministrySelect.value);
+            assigneeSelect.replaceChildren(...(members.length ? members : [new Option('Нет участников', '')]));
+            assigneeSelect.selectedIndex = 0;
+        };
+        ministrySelect.addEventListener('change', updateAssignees);
+        updateAssignees();
+    }
 
     const filterBtns = document.querySelectorAll('.filter-btn');
     filterBtns.forEach(btn => {

@@ -25,4 +25,6 @@ class CustomUser(AbstractUser):
         blank=True,
         related_name="users",
     )
-    
+
+    def __str__(self):
+        return self.get_full_name() or self.username

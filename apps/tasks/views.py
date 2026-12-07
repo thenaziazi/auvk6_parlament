@@ -9,7 +9,7 @@ from apps.users.mixins import MinisterOrMemberRequiredMixin, MinisterRequiredMix
 from apps.events.models import EventsToOrganize
 
 from apps.tasks.models import Tasks
-from apps.users.models import CustomUser
+from apps.ministries.models import Ministries
 
 from apps.ministries.forms import MinisterTaskForm
 from django.contrib import messages
@@ -27,17 +27,15 @@ class EventDetailView(MinisterOrMemberRequiredMixin,View):
     def get_context(self, request, event):
         tasks = Tasks.objects.select_related("assigned_to", "ministry").filter(event=event)
 
-        ministry_members = []
-        user_ministries = []
-        if request.user.is_authenticated and hasattr(request.user, 'ministry') and request.user.ministry:
-            ministry_members = CustomUser.objects.filter(ministry=request.user.ministry)
-            user_ministries = [request.user.ministry]  # или Ministry.objects.all() если нужно все
+        # Списки в модальном окне совпадают с тем, что форма примет при сохранении
+        form = MinisterTaskForm(user=request.user)
 
         return {
             "event": event,
             "tasks": tasks,
-            "ministry_members": ministry_members,
-            "user_ministries": user_ministries,
+            "ministries": Ministries.objects.all(),
+            "ministry_members": form.fields["assigned_to"].queryset,
+            "user_ministries": form.fields["ministry"].queryset,
         }
 
     def get(self, request, event_id):
@@ -45,20 +43,15 @@ class EventDetailView(MinisterOrMemberRequiredMixin,View):
         return render(request, "events/event_detail.html", self.get_context(request, event))
 
     def post(self, request, event_id):
-            if not request.user.is_minister:
+            if not (request.user.is_minister or request.user.is_staff):
                 raise PermissionDenied
-            if request.user.ministry is None:
+            if not request.user.is_staff and request.user.ministry is None:
                 raise PermissionDenied("Министр должен быть закреплён за министерством.")
 
             event = get_object_or_404(EventsToOrganize, id=event_id)
-            form = MinisterTaskForm(request.POST)
-            form.fields["assigned_to"].queryset = form.fields["assigned_to"].queryset.filter(
-                ministry=request.user.ministry
-            )
+            form = MinisterTaskForm(request.POST, user=request.user)
             if form.is_valid():
-                task = form.save(commit=False)
-                task.ministry = request.user.ministry
-                task.save()
+                form.save()
                 return redirect("event_to_organize_detail", event_id=event_id)
 
             # если форма невалидна — перерендериваем страницу с ошибками
